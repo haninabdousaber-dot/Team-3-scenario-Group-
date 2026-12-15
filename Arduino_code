@@ -1,0 +1,11 @@
+void setup()
+{
+  Serial.begin(9600);
+}
+
+void loop()
+{
+  int emg = analogRead(A0);
+  Serial.println(emg);
+  delay(10);
+}
