@@ -1,11 +1,36 @@
-void setup()
-{
-  Serial.begin(9600);
+// EMG single-channel test - minimal version, 2 kHz sampling
+// Reads one EMG channel, builds an envelope, compares it with ONE fixed threshold,
+// lights the on-board "L" LED while active and prints envelope + threshold.
+
+const int   EMG_PIN   = A0;      // EMG signal input
+const int   LED_PIN   = 13;      // on-board "L" LED: on while the channel is active
+const float OFFSET    = 0;       // baseline of the raw signal (ADC units)
+const float THRESHOLD = 35;      // envelope level that counts as "active" - starting value, retune after looking at the plot
+const unsigned long SAMPLE_US = 500;   // sampling period in microseconds: 500 us = 2000 Hz
+const float ALPHA     = 0.00623; // smoothing factor = 1 - exp(-0.5 ms / 80 ms): about 80 ms time constant at 2 kHz
+
+float env = 0;                   // envelope
+unsigned long lastSample = 0, lastPrint = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
 }
 
-void loop()
-{
-  int emg = analogRead(A0);
-  Serial.println(emg);
-  delay(10);
+void loop() {
+  // Sample every 0.5 ms: remove offset, rectify (absolute value), smooth
+  if (micros() - lastSample >= SAMPLE_US) {
+    lastSample += SAMPLE_US;                     // fixed time grid, so the average rate stays at 2 kHz
+    float x = analogRead(EMG_PIN);
+    env += ALPHA * (fabs(x - OFFSET) - env);
+    digitalWrite(LED_PIN, env > THRESHOLD ? HIGH : LOW);
+  }
+
+  // Print every 10 ms: envelope <tab> threshold
+  if (millis() - lastPrint >= 10) {
+    lastPrint = millis();
+    Serial.print(env);
+    Serial.print('\t');
+    Serial.println(THRESHOLD);
+  }
 }
